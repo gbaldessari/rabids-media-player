@@ -1,63 +1,63 @@
 # R.A.B.I.D.S Photos
 
-![Icono de R.A.B.I.D.S Photos](src-tauri/icons/128x128.png)
+![R.A.B.I.D.S Photos icon](src-tauri/icons/128x128.png)
 
-Visor de imágenes y video para Windows. Corre en esta máquina. No pide cuenta y no tiene servidor propio.
+Image and video viewer for Windows. It runs on this computer. It asks for no account and has no server of its own.
 
-## Qué hace
+## What it does
 
-Abre un archivo, o el primer archivo de una carpeta. En esa carpeta las flechas pasan al anterior y al siguiente. El orden es por nombre, y los números del nombre se comparan como números.
+It opens a file, or the first file in a folder. In that folder the arrows move to the previous and the next file. The order is by name, and the numbers inside a name are compared as numbers.
 
-Imágenes: png, jpg, jpeg, jpe, jfif, gif, webp, bmp, svg, avif, ico.
+Images: png, jpg, jpeg, jpe, jfif, gif, webp, bmp, svg, avif, ico.
 Video: mp4, m4v, webm, mov.
 
-- La rueda acerca y aleja. Se puede ajustar a la ventana o ver el tamaño real. Arrastrar mueve la imagen cuando está ampliada.
-- Girar a la izquierda o a la derecha cambia lo que se ve. No reescribe el archivo.
-- Recortar y cambiar el tamaño reemplazan el archivo. También se puede guardar una copia. El cambio de tamaño escribe png, jpg, webp, bmp, gif o ico. El lado máximo es 16000 px.
-- Copiar pone la imagen en el portapapeles, o copia la ruta.
-- La imagen se puede poner como fondo de escritorio o como pantalla de bloqueo.
-- Eliminar borra el archivo del disco, después de confirmar.
-- En un video se puede reproducir, pausar y silenciar.
+- The wheel zooms in and out. The picture can fit the window or show at actual size. Dragging moves it when it is zoomed in.
+- Rotate left or right changes what you see. It does not rewrite the file.
+- Crop and resize replace the file. You can also save a copy. Resize writes png, jpg, webp, bmp, gif, or ico. The longest side is 16000 px.
+- Copy puts the image on the clipboard, or copies the path.
+- The image can be set as the desktop background or the lock screen.
+- Delete removes the file from the disk, after you confirm.
+- A video can play, pause, and mute.
 
-El instalador asocia las extensiones de imagen con la aplicación. Un video se abre desde la app o soltándolo en la ventana.
+The installer associates the image extensions with the app. A video opens from the app, or by dropping it on the window.
 
-## Teclas
+## Keys
 
-| Tecla | Acción |
+| Key | Action |
 | --- | --- |
-| Ctrl+O | Abrir. |
-| Flecha izquierda, Re Pág, Mayús+Espacio | Archivo anterior. |
-| Flecha derecha, Av Pág, Espacio | Archivo siguiente. En un video, Espacio pausa o sigue. |
-| Inicio, Fin | Primer y último archivo de la carpeta. |
-| +, − | Acercar y alejar. |
-| 0 | Ajustar a la ventana. |
-| 1 | Tamaño real. |
-| Supr | Preguntar si se elimina el archivo. |
-| F11 | Pantalla completa. |
-| Escape | Cierra el diálogo que está abierto, o sale de pantalla completa. |
+| Ctrl+O | Open. |
+| Left arrow, Page Up, Shift+Space | Previous file. |
+| Right arrow, Page Down, Space | Next file. On a video, Space pauses or resumes. |
+| Home, End | First and last file in the folder. |
+| +, − | Zoom in and out. |
+| 0 | Fit the window. |
+| 1 | Actual size. |
+| Delete | Ask before deleting the file. |
+| F11 | Full screen. |
+| Escape | Closes the open dialog, or leaves full screen. |
 
-## Ajustes
+## Settings
 
-Tema: sistema, claro u oscuro. El tema sistema sigue a Windows.
+Theme: system, light, or dark. System follows Windows.
 
-Idioma: sistema, español, inglés, francés, portugués, alemán, italiano, neerlandés, árabe, chino simplificado, japonés, coreano, ruso, hindi, turco o polaco. Si Windows está en un idioma que la app no tiene, queda en inglés. En árabe la interfaz va de derecha a izquierda.
+Language: system, Spanish, English, French, Portuguese, German, Italian, Dutch, Arabic, Chinese (simplified), Japanese, Korean, Russian, Hindi, Turkish, or Polish. A Windows language the app does not have falls back to English. In Arabic the interface runs right to left.
 
-Puntero: estela al moverlo, y tamaño propio o el de Windows. Si en Windows está desactivada la opción de mostrar animaciones, la estela no aparece.
+Pointer: a trail while it moves, and its own size or the Windows size. If **Show animations in Windows** is off, the trail does not appear.
 
-## Datos
+## Data
 
-| Qué | Dónde |
+| What | Where |
 | --- | --- |
-| Tema, idioma, estela y tamaño del puntero | Almacenamiento de WebView2 de esta app. |
-| Posición y tamaño de la ventana | `%LOCALAPPDATA%\com.rabids.photos\window.json`. |
+| Theme, language, trail, and pointer size | This app's WebView2 storage. |
+| Window position and size | `%LOCALAPPDATA%\com.rabids.photos\window.json`. |
 
-La imagen se lee de la carpeta que abriste. La app no la copia a otro sitio. Desinstalar el programa no borra esa carpeta de datos: hay que borrarla a mano si se quiere quitar.
+The image is read from the folder you opened. The app does not copy it anywhere else. Uninstalling the program leaves that data folder in place. Delete the folder to remove it.
 
-## Compilar
+## Build from source
 
-Hace falta [Bun](https://bun.sh), Rust con el toolchain MSVC (el enlazador sale de Visual Studio Build Tools, carga "Desarrollo para el escritorio con C++") y WebView2. Windows 11 ya trae WebView2.
+You need [Bun](https://bun.sh), Rust with the MSVC toolchain (the linker comes from the Visual Studio Build Tools, workload "Desktop development with C++"), and WebView2. Windows 11 already includes WebView2.
 
-En esta carpeta:
+In this folder:
 
 ```powershell
 bun install
@@ -70,12 +70,12 @@ cd src-tauri
 cargo test
 ```
 
-`bun run tauri build` deja el instalador MSI y el de NSIS en `src-tauri/target/release/bundle/`. El instalador no está firmado. Windows SmartScreen puede mostrar "Windows protegió tu PC": Más información, y luego Ejecutar de todas formas.
+`bun run tauri build` writes the MSI and the NSIS installer to `src-tauri/target/release/bundle/`. The installer is not signed. Windows SmartScreen can show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-Windows 10 o 11, 64 bits.
+Windows 10 or 11, 64-bit.
 
-## Licencia
+## License
 
-Software libre bajo la [GPL v3](LICENSE), solo la versión 3. Se puede usar, estudiar, modificar y compartir. Quien distribuya una versión modificada tiene que publicar el código fuente con la misma licencia.
+Free software under the [GNU GPL v3](LICENSE), version 3 only. You can use, study, modify, and share it. Anyone who distributes a modified version must publish the source code under the same license.
 
 Copyright © 2026 Giacomo Baldessari.
