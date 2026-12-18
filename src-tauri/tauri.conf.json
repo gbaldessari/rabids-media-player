@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "R.A.B.I.D.S Photos",
+  "version": "0.1.0",
+  "identifier": "com.rabids.photos",
+  "build": {
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1432",
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "R.A.B.I.D.S Photos",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 520,
+        "minHeight": 360,
+        "center": true,
+        "visible": false,
+        "decorations": false,
+        "theme": "Dark",
+        "backgroundColor": "#070704",
+        "generalAutofillEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-accelerated-video-decode"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' blob: data: asset: http://asset.localhost https://asset.localhost; connect-src ipc: http://ipc.localhost; media-src 'self' asset: http://asset.localhost https://asset.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Giacomo Baldessari",
+    "shortDescription": "Visor de imágenes",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "bmp", "svg", "avif", "ico"],
+        "name": "Imagen de RABIDS Photos",
+        "description": "Imagen de R.A.B.I.D.S Photos",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "c4e1a8f2-7b36-4d90-8e15-6a2f9c0d4b71"
+      },
+      "nsis": {
+        "languages": ["English"]
+      }
+    }
+  }
+}
