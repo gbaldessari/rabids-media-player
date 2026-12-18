@@ -11,7 +11,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewWindow, WindowEvent};
+use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 static STARTUP: Mutex<Option<String>> = Mutex::new(None);
@@ -77,6 +77,20 @@ async fn crop_image(path: String, x: u32, y: u32, width: u32, height: u32, copy:
 }
 
 #[tauri::command]
+async fn trim_media(path: String, start: f64, end: f64, format: String, copy: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || photos::trim_media(&path, start, end, &format, copy))
+        .await
+        .unwrap_or(Err("trim".into()))
+}
+
+#[tauri::command]
+async fn save_frame(path: String, time: f64) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || photos::save_frame(&path, time))
+        .await
+        .unwrap_or(Err("frame".into()))
+}
+
+#[tauri::command]
 async fn delete_image(path: String) -> Result<(), String> {
     match tauri::async_runtime::spawn_blocking(move || photos::delete_image(&path)).await {
         Ok(result) => result,
@@ -85,7 +99,12 @@ async fn delete_image(path: String) -> Result<(), String> {
 }
 
 fn media_filter() -> Vec<&'static str> {
-    photos::IMAGE_EXT.iter().chain(photos::VIDEO_EXT).copied().collect()
+    photos::IMAGE_EXT
+        .iter()
+        .chain(photos::VIDEO_EXT)
+        .chain(photos::AUDIO_EXT)
+        .copied()
+        .collect()
 }
 
 #[tauri::command]
@@ -95,10 +114,11 @@ async fn pick_image(window: WebviewWindow) -> Result<Option<String>, String> {
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Abrir imagen")
-        .add_filter("Imagen o video", &media_filter())
+        .set_title("Abrir archivo")
+        .add_filter("Imagen, video o audio", &media_filter())
         .add_filter("Imagen", photos::IMAGE_EXT)
         .add_filter("Video", photos::VIDEO_EXT)
+        .add_filter("Audio", photos::AUDIO_EXT)
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -132,6 +152,30 @@ fn overlaps(x: i32, y: i32, w: u32, h: u32, mx: i32, my: i32, mw: u32, mh: u32) 
     let (x2, y2) = (x.saturating_add(w as i32), y.saturating_add(h as i32));
     let (mx2, my2) = (mx.saturating_add(mw as i32), my.saturating_add(mh as i32));
     x < mx2 && x2 > mx && y < my2 && y2 > my
+}
+
+/// Puts back the whole window rectangle as saved. `set_size` sizes the client area, and the borderless shadow frame shifts that by a few pixels.
+fn set_outer_rect(window: &WebviewWindow, place: &WindowPlace, move_too: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER};
+    let Ok(handle) = window.hwnd() else {
+        return;
+    };
+    let mut flags = SWP_NOZORDER | SWP_NOACTIVATE;
+    if !move_too {
+        flags |= SWP_NOMOVE;
+    }
+    let _ = unsafe {
+        SetWindowPos(
+            HWND(handle.0 as _),
+            None,
+            place.x,
+            place.y,
+            place.width as i32,
+            place.height as i32,
+            flags,
+        )
+    };
 }
 
 fn window_file(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -216,10 +260,7 @@ fn restore_window(app: &tauri::AppHandle, window: &WebviewWindow) {
             area.size.height,
         )
     });
-    let _ = window.set_size(PhysicalSize::new(place.width, place.height));
-    if visible {
-        let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
-    }
+    set_outer_rect(window, &place, visible);
     if place.maximized {
         let _ = window.maximize();
     }
@@ -259,6 +300,8 @@ pub fn run() {
             delete_image,
             resize_image,
             crop_image,
+            trim_media,
+            save_frame,
             copy_image,
             copy_path,
             set_wallpaper,

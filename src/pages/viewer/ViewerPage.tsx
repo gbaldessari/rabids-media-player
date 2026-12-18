@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent as MouseEvt, type PointerEvent as PointerEvt } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ChevronLeft, ChevronRight, Copy, Crop, Ellipsis, Expand, FolderOpen, Image, Link, Lock, Pause, Play, Proportions, RotateCcw, RotateCw, Trash2, Volume2, VolumeX, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Copy, Crop, Ellipsis, Expand, FolderOpen, Image, Link, Lock, Music, Pause, Play, Proportions, RotateCcw, RotateCw, Scissors, Trash2, Volume2, VolumeX, Wallpaper, ZoomIn, ZoomOut } from "lucide-react";
 import { TitleBar } from "../../commons/components/TitleBar";
 import { inApp } from "../../commons/command";
 import { explain, useI18n } from "../../commons/i18n";
-import { copyImage, copyPath, cropImage, deleteImage, imageSrc, openImage, pickImage, resizeImage, setLockScreen, setWallpaper, startupImage, type Album, type Photo } from "../../services/photos/photos";
+import { copyImage, copyPath, cropImage, deleteImage, imageSrc, openImage, pickImage, resizeImage, saveFrame, setLockScreen, setWallpaper, startupImage, trimMedia, type Album, type Photo } from "../../services/photos/photos";
 import {
   ZOOM_MAX,
   actualScale,
@@ -13,7 +13,10 @@ import {
   clampScale,
   clock,
   fileKind,
+  isAudio,
+  isTimed,
   isVideo,
+  trimFormats,
   fileWeight,
   fitScale,
   nextScale,
@@ -26,6 +29,7 @@ import {
 } from "../../services/photos/view";
 import { CropDialog } from "./CropDialog";
 import { ResizeDialog } from "./ResizeDialog";
+import { TrimDialog } from "./TrimDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import mark from "../../../src-tauri/icons/128x128.png";
 
@@ -42,7 +46,7 @@ type Live = {
   busy: boolean;
 };
 
-const APP = "R.A.B.I.D.S Photos";
+const APP = "R.A.B.I.D.S Media Player";
 
 function sameFrame(a: Frame, b: Frame) {
   return a.scale === b.scale && a.x === b.x && a.y === b.y;
@@ -63,6 +67,7 @@ export function ViewerPage() {
   const [view, setView] = useState<Size>({ w: 0, h: 0 });
   const [dpr, setDpr] = useState(() => window.devicePixelRatio || 1);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [hover, setHover] = useState(false);
   const [busy, setBusy] = useState(false);
   const [panning, setPanning] = useState(false);
@@ -70,6 +75,7 @@ export function ViewerPage() {
   const [settings, setSettings] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [resizeOpen, setResizeOpen] = useState(false);
+  const [trimOpen, setTrimOpen] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const [rev, setRev] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -197,6 +203,10 @@ export function ViewerPage() {
       setResizeOpen(false);
       return true;
     }
+    if (trimOpen) {
+      setTrimOpen(false);
+      return true;
+    }
     if (settings) {
       setSettings(false);
       return true;
@@ -271,6 +281,38 @@ export function ViewerPage() {
     }
   }
 
+  async function grabFrame() {
+    const node = mediaRef.current;
+    if (!photo || !node) return;
+    node.pause();
+    setBusy(true);
+    try {
+      const saved = await saveFrame(photo.path, node.currentTime);
+      await load(photo.path);
+      setStatus(t("frameSaved", { name: saved.slice(saved.lastIndexOf("\\") + 1) }));
+    } catch (err) {
+      setError(explain(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyTrim(start: number, end: number, format: string, copy: boolean) {
+    if (!photo) return;
+    mediaRef.current?.pause();
+    setBusy(true);
+    try {
+      const saved = await trimMedia(photo.path, start, end, format, copy);
+      setRev((value) => value + 1);
+      await load(saved);
+      setTrimOpen(false);
+    } catch (err) {
+      setError(explain(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function applyCrop(x: number, y: number, width: number, height: number, copy: boolean) {
     if (!photo) return;
     setBusy(true);
@@ -316,11 +358,19 @@ export function ViewerPage() {
     setTime(0);
     setDuration(0);
     setError(null);
-    if (isVideo(path)) {
+    if (isTimed(path)) {
       setResizeOpen(false);
       setCropOpen(false);
+    } else {
+      setTrimOpen(false);
     }
   }, [path]);
+
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => setStatus(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   useEffect(() => {
     const title = photo?.name ?? APP;
@@ -357,7 +407,7 @@ export function ViewerPage() {
     observer.observe(node);
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (isVideo(live.current.path)) return;
+      if (isTimed(live.current.path)) return;
       const box = pictureOf(live.current);
       if (!box) return;
       const pixel = actualScale(window.devicePixelRatio || 1);
@@ -389,12 +439,13 @@ export function ViewerPage() {
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || event.altKey || event.metaKey) return;
       const key = event.key;
+      if (key !== "Escape" && document.querySelector(".shade")) return;
       if (key === "ArrowLeft" || key === "PageUp") {
         event.preventDefault();
         act.current.go(-1);
         return;
       }
-      if (key === " " && !event.shiftKey && isVideo(live.current.path)) {
+      if (key === " " && !event.shiftKey && isTimed(live.current.path)) {
         event.preventDefault();
         act.current.togglePlay();
         return;
@@ -525,6 +576,13 @@ export function ViewerPage() {
     setShot({ path: opened, w, h });
   }
 
+  /** Audio has no picture, so a 0 × 0 shot marks it ready. */
+  function showAudio(opened: string | undefined) {
+    if (!opened || opened !== pathRef.current) return;
+    setError(null);
+    setShot({ path: opened, w: 0, h: 0 });
+  }
+
   function failMedia(opened: string | undefined) {
     if (opened !== pathRef.current) return;
     setShot(null);
@@ -570,7 +628,7 @@ export function ViewerPage() {
   }
 
   function onDoubleClick(event: MouseEvt<HTMLElement>) {
-    if (isVideo(live.current.path)) return;
+    if (isTimed(live.current.path)) return;
     if ((event.target as HTMLElement).closest("button")) return;
     if (gestureMoved.current) {
       gestureMoved.current = false;
@@ -606,7 +664,7 @@ export function ViewerPage() {
         title={photo?.name ?? APP}
         meta={
           ready && shot && photo
-            ? [ `${shot.w} × ${shot.h}`, fileKind(photo.name), fileWeight(photo.bytes) ].filter(Boolean).join(" · ")
+            ? [shot.w ? `${shot.w} × ${shot.h}` : "", fileKind(photo.name), fileWeight(photo.bytes)].filter(Boolean).join(" · ")
             : ""
         }
       />
@@ -621,19 +679,21 @@ export function ViewerPage() {
         onDoubleClick={onDoubleClick}
         onContextMenu={openContext}
       >
-        {photo && isVideo(photo.name) && (
+        {photo && isTimed(photo.name) && (
           <video
             ref={mediaRef}
             className="player"
-            key={photo.path}
-            src={imageSrc(photo.path)}
+            key={`${photo.path}:${rev}`}
+            src={rev ? `${imageSrc(photo.path)}?v=${rev}` : imageSrc(photo.path)}
             autoPlay
             playsInline
+            hidden={isAudio(photo.name)}
             data-path={photo.path}
             onLoadedMetadata={(event) => {
               const node = event.currentTarget;
               node.volume = volume;
-              if (node.videoWidth > 0 && node.videoHeight > 0) showMedia(node.dataset.path, node.videoWidth, node.videoHeight);
+              if (isAudio(photo.name)) showAudio(node.dataset.path);
+              else if (node.videoWidth > 0 && node.videoHeight > 0) showMedia(node.dataset.path, node.videoWidth, node.videoHeight);
               setDuration(Number.isFinite(node.duration) ? node.duration : 0);
             }}
             onResize={(event) => {
@@ -652,7 +712,13 @@ export function ViewerPage() {
             }}
           />
         )}
-        {photo && !isVideo(photo.name) && (
+        {photo && isAudio(photo.name) && (
+          <div className="audio-card" data-playing={playing ? "yes" : "no"}>
+            <Music aria-hidden="true" />
+            <span>{photo.name}</span>
+          </div>
+        )}
+        {photo && !isTimed(photo.name) && (
           <div className="frame" style={frameStyle} data-ready={display ? "yes" : "no"}>
             <img
               key={`${photo.path}:${rev}`}
@@ -671,16 +737,17 @@ export function ViewerPage() {
           <div className="empty">
             <img className="mark" src={mark} alt="" width={112} height={112} draggable={false} />
             <h1>{t("drag")}</h1>
-            <p>PNG, JPG, GIF, WEBP, BMP, SVG, AVIF, ICO, MP4, WEBM o MOV</p>
-            <button type="button" className="primary" onClick={() => void browse()} disabled={busy}>
-              {t("open")}
-            </button>
           </div>
         )}
         {photo && !ready && !error && <p className="loading">{t("loading")}</p>}
         {error && (
           <p className="notice" role="alert">
             {error}
+          </p>
+        )}
+        {status && !error && (
+          <p className="notice ok" role="status">
+            {status}
           </p>
         )}
         {hover && <div className="drop">{t("drop")}</div>}
@@ -704,7 +771,7 @@ export function ViewerPage() {
             <ChevronRight />
           </button>
           <span className="sep" aria-hidden="true" />
-          {photo && isVideo(photo.name) ? (
+          {photo && isTimed(photo.name) ? (
             <>
               <button type="button" className="tool" aria-label={playing ? t("pause") : t("play")} title={playing ? t("pause") : t("play")} onClick={togglePlay} disabled={!ready}>
                 {playing ? <Pause /> : <Play />}
@@ -795,7 +862,7 @@ export function ViewerPage() {
                   <Trash2 />
                   {t("remove")}
                 </button>
-                {!(photo && isVideo(photo.name)) && (
+                {!(photo && isTimed(photo.name)) && (
                   <button
                     type="button"
                     role="menuitem"
@@ -809,7 +876,7 @@ export function ViewerPage() {
                     {t("resize")}
                   </button>
                 )}
-                {!(photo && isVideo(photo.name)) && (
+                {!(photo && isTimed(photo.name)) && (
                   <button
                     type="button"
                     role="menuitem"
@@ -821,6 +888,35 @@ export function ViewerPage() {
                   >
                     <Crop />
                     {t("crop")}
+                  </button>
+                )}
+                {photo && isTimed(photo.name) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!ready || duration <= 0}
+                    onClick={() => {
+                      setMenu(false);
+                      mediaRef.current?.pause();
+                      setTrimOpen(true);
+                    }}
+                  >
+                    <Scissors />
+                    {isAudio(photo.name) ? t("trimAudio") : t("trim")}
+                  </button>
+                )}
+                {photo && isVideo(photo.name) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!ready || busy}
+                    onClick={() => {
+                      setMenu(false);
+                      void grabFrame();
+                    }}
+                  >
+                    <Camera />
+                    {t("saveFrame")}
                   </button>
                 )}
                 <button
@@ -867,29 +963,31 @@ export function ViewerPage() {
             <Link />
             {t("copyPath")}
           </button>
-          <div
-            className="context-branch"
-            onMouseEnter={() => setSetAsOpen(true)}
-            onMouseLeave={() => setSetAsOpen(false)}
-          >
-            <button type="button" role="menuitem" aria-expanded={setAsOpen} onClick={() => setSetAsOpen((open) => !open)}>
-              <Image />
-              {t("setAs")}
-              <ChevronRight className="context-chevron" size={14} />
-            </button>
-            {setAsOpen && (
-              <div className="context-sub" role="menu">
-                <button type="button" role="menuitem" onClick={() => void runContext(() => setLockScreen(photo.path))}>
-                  <Lock />
-                  {t("lockScreen")}
-                </button>
-                <button type="button" role="menuitem" onClick={() => void runContext(() => setWallpaper(photo.path))}>
-                  <Wallpaper />
-                  {t("wallpaper")}
-                </button>
-              </div>
-            )}
-          </div>
+          {!isTimed(photo.name) && (
+            <div
+              className="context-branch"
+              onMouseEnter={() => setSetAsOpen(true)}
+              onMouseLeave={() => setSetAsOpen(false)}
+            >
+              <button type="button" role="menuitem" aria-expanded={setAsOpen} onClick={() => setSetAsOpen((open) => !open)}>
+                <Image />
+                {t("setAs")}
+                <ChevronRight className="context-chevron" size={14} />
+              </button>
+              {setAsOpen && (
+                <div className="context-sub" role="menu">
+                  <button type="button" role="menuitem" onClick={() => void runContext(() => setLockScreen(photo.path))}>
+                    <Lock />
+                    {t("lockScreen")}
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => void runContext(() => setWallpaper(photo.path))}>
+                    <Wallpaper />
+                    {t("wallpaper")}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
       {askDelete && photo && (
@@ -926,6 +1024,18 @@ export function ViewerPage() {
           busy={busy}
           onClose={() => setResizeOpen(false)}
           onApply={(width, height, format, copy) => void applyResize(width, height, format, copy)}
+        />
+      )}
+      {trimOpen && ready && photo && isTimed(photo.name) && duration > 0 && (
+        <TrimDialog
+          src={rev ? `${imageSrc(photo.path)}?v=${rev}` : imageSrc(photo.path)}
+          audio={isAudio(photo.name)}
+          formats={trimFormats(photo.name)}
+          duration={duration}
+          startAt={mediaRef.current?.currentTime ?? 0}
+          busy={busy}
+          onClose={() => setTrimOpen(false)}
+          onApply={(start, end, format, copy) => void applyTrim(start, end, format, copy)}
         />
       )}
       {settings && <SettingsDialog onClose={() => setSettings(false)} />}

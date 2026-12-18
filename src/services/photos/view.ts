@@ -65,8 +65,29 @@ export function zoomPercent(scale: number, actual: number) {
 
 const VIDEO = new Set(["mp4", "m4v", "webm", "mov"]);
 
+const AUDIO = new Set(["mp3", "wav", "m4a", "aac", "flac", "ogg", "opus"]);
+
 export function isVideo(name: string) {
   return VIDEO.has(fileKind(name).toLowerCase());
+}
+
+export function isAudio(name: string) {
+  return AUDIO.has(fileKind(name).toLowerCase());
+}
+
+/** Video or audio: anything with a timeline. */
+export function isTimed(name: string) {
+  return isVideo(name) || isAudio(name);
+}
+
+/** Containers the trim can write. Mirrors VIDEO_OUT and AUDIO_OUT in photos.rs. */
+export const VIDEO_OUT = ["MP4", "WEBM", "MOV"] as const;
+export const AUDIO_OUT = ["MP3", "M4A", "WAV", "FLAC", "OGG"] as const;
+
+export function trimFormats(name: string): string[] {
+  const own = fileKind(name);
+  const list: string[] = isVideo(name) ? [...VIDEO_OUT, ...AUDIO_OUT] : [...AUDIO_OUT];
+  return list.includes(own) ? list : [own, ...list];
 }
 
 export type Crop = { x: number; y: number; w: number; h: number };
@@ -176,6 +197,40 @@ export function clock(seconds: number) {
   const mins = Math.floor(whole / 60);
   const secs = whole % 60;
   return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+export type Span = { start: number; end: number };
+
+/** Shortest piece the trim keeps, in seconds. */
+export const TRIM_GAP = 0.1;
+
+/** Moves one edge of the kept piece to t. The edges never cross and stay inside the video. */
+export function moveEdge(span: Span, edge: "start" | "end", t: number, duration: number): Span {
+  const at = Math.min(duration, Math.max(0, Number.isFinite(t) ? t : 0));
+  if (edge === "start") return { start: Math.max(0, Math.min(at, span.end - TRIM_GAP)), end: span.end };
+  return { start: span.start, end: Math.min(duration, Math.max(at, span.start + TRIM_GAP)) };
+}
+
+/** Time under clientX on a timeline drawn from left with the given width. */
+export function timeAt(clientX: number, left: number, width: number, duration: number) {
+  if (width <= 0) return 0;
+  return Math.min(duration, Math.max(0, ((clientX - left) / width) * duration));
+}
+
+/** m:ss.s, the text the trim fields show. */
+export function fineClock(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00.0";
+  const tenths = Math.round(seconds * 10);
+  const mins = Math.floor(tenths / 600);
+  const rest = (tenths % 600) / 10;
+  return `${mins}:${rest.toFixed(1).padStart(4, "0")}`;
+}
+
+/** Reads "1:05.5", "65.5" or "1:02:03" into seconds. Returns null for anything else. */
+export function parseClock(text: string) {
+  const parts = text.trim().replace(",", ".").split(":");
+  if (parts.length > 3 || parts.some((part) => !/^\d+(\.\d+)?$/.test(part))) return null;
+  return parts.reduce((total, part) => total * 60 + Number(part), 0);
 }
 
 export function fileWeight(bytes: number) {

@@ -78,7 +78,7 @@ pub fn leave_unserved_dev() -> bool {
         let _ = MessageBoxW(
             None,
             &HSTRING::from("Esta copia es de desarrollo y necesita el servidor local."),
-            &HSTRING::from("R.A.B.I.D.S Photos"),
+            &HSTRING::from("R.A.B.I.D.S Media Player"),
             MB_OK | MB_ICONINFORMATION,
         );
     }

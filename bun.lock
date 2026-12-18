@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "rabids-photos",
+      "name": "rabids-media-player",
       "dependencies": {
         "@tauri-apps/api": "2.13.0",
         "lucide-react": "1.94.0",

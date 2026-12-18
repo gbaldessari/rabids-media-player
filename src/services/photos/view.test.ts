@@ -7,11 +7,18 @@ import {
   oriented,
   scaleFloor,
   clock,
+  fineClock,
+  parseClock,
+  moveEdge,
+  timeAt,
   dragCrop,
   keepRatio,
   ratioBox,
   fileKind,
   isVideo,
+  isAudio,
+  isTimed,
+  trimFormats,
   fileWeight,
   zoomAt,
   zoomPercent,
@@ -62,7 +69,23 @@ check(fileKind("foto.png") === "PNG", "png");
 check(fileKind("sin-extension") === "", "no ext");
 check(isVideo("clip.MP4") && isVideo("a.webm"), "video");
 check(!isVideo("loop.gif") && !isVideo("foto.png"), "still");
+check(isAudio("song.MP3") && !isAudio("clip.mp4") && isTimed("a.flac") && isTimed("b.mov") && !isTimed("c.png"), "audio");
+check(trimFormats("a.mp4")[0] === "MP4" && trimFormats("a.mp4").includes("MP3"), "video formats");
+check(!trimFormats("a.wav").includes("MP4") && trimFormats("a.opus")[0] === "OPUS", "audio formats");
 check(clock(0) === "0:00" && clock(65) === "1:05" && clock(Number.NaN) === "0:00", "clock");
+check(fineClock(65.54) === "1:05.5" && fineClock(59.96) === "1:00.0" && fineClock(3) === "0:03.0", "fine clock");
+check(parseClock("1:05.5") === 65.5 && parseClock("65") === 65 && parseClock("1:02:03") === 3723, "parse clock");
+check(parseClock("") === null && parseClock("1:x") === null && parseClock("-3") === null, "parse clock rejects");
+check(parseClock(fineClock(169.26)) === 169.3, "clock round trip");
+{
+  const span = { start: 10, end: 20 };
+  check(moveEdge(span, "start", 25, 60).start === 19.9, "start stops before end");
+  check(moveEdge(span, "end", 5, 60).end === 10.1, "end stops after start");
+  check(moveEdge(span, "start", -4, 60).start === 0, "start stays in the video");
+  check(moveEdge(span, "end", 99, 60).end === 60, "end stays in the video");
+  check(moveEdge(span, "end", 30, 60).start === 10, "moving end keeps start");
+  check(timeAt(150, 100, 200, 60) === 15 && timeAt(0, 100, 200, 60) === 0 && timeAt(400, 100, 200, 60) === 60, "time at");
+}
 const photo = { w: 100, h: 80 };
 const moved = dragCrop({ x: 10, y: 10, w: 20, h: 20 }, -40, 5, photo, "move");
 check(moved.x === 0 && moved.y === 15 && moved.w === 20, "crop move");

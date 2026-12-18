@@ -40,6 +40,16 @@ export async function cropImage(path: string, x: number, y: number, width: numbe
   return invoke<string>("crop_image", { path, x, y, width, height, copy });
 }
 
+export async function trimMedia(path: string, start: number, end: number, format: string, copy: boolean): Promise<string> {
+  if (!inApp()) throw new Error(OUTSIDE);
+  return invoke<string>("trim_media", { path, start, end, format, copy });
+}
+
+export async function saveFrame(path: string, time: number): Promise<string> {
+  if (!inApp()) throw new Error(OUTSIDE);
+  return invoke<string>("save_frame", { path, time });
+}
+
 export async function resizeImage(path: string, width: number, height: number, format: string, copy: boolean): Promise<string> {
   if (!inApp()) throw new Error(OUTSIDE);
   return invoke<string>("resize_image", { path, width, height, format, copy });
